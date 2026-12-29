@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Слова EN-RU">
+  <link rel="manifest" href="manifest.json">
+  <title>Запоминатель Слов EN-RU</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #2196F3;
+      --green: #4CAF50;
+      --red: #E53935;
+      --text: #222222;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom) 12px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    h2 { margin: 10px 0 8px; font-size: 18px; text-align: center; }
+    .box {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .row { display: flex; gap: 8px; align-items: center; }
+    input[type="text"], select {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 16px;
+      border: 1px solid #d0d7de;
+      border-radius: 10px;
+      outline: none;
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s, background-color 0.15s;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-blue { background: var(--primary); color: #fff; flex: 1; }
+    .btn-gray { background: #607D8B; color: #fff; }
+    .btn-red { background: var(--red); color: #fff; }
+    .status { font-size: 12px; color: #666; margin-top: 6px; min-height: 16px; }
+    .stats-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 8px 12px;
+    }
+    .record-badge { color: #FF9800; font-size: 13px; text-align: right; margin-top: 6px; font-weight: 600; }
+    .board {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      flex: 1;
+    }
+    .col { display: flex; flex-direction: column; gap: 8px; }
+    .col-title { text-align: center; font-size: 13px; font-weight: 700; color: #666; margin-bottom: 2px; }
+    .word-btn {
+      background: var(--card);
+      border: 2px solid #e0e4e8;
+      border-radius: 12px;
+      padding: 10px 6px;
+      min-height: 56px;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      word-break: break-word;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    .word-btn:disabled { opacity: 0.5; }
+    .word-btn.selected { background: #FFF59D; border-color: #FBC02D; }
+    .word-btn.correct { background: #A5D6A7; border-color: #4CAF50; }
+    .word-btn.wrong { background: #EF9A9A; border-color: #E53935; }
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 100;
+      padding: 20px 12px;
+    }
+    .modal-content {
+      background: var(--card);
+      border-radius: 16px;
+      max-width: 500px;
+      margin: 0 auto;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+    }
+    .dict-list {
+      flex: 1;
+      overflow-y: auto;
+      margin: 10px 0;
+      border: 1px solid #eee;
+      border-radius: 10px;
+    }
+    .dict-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 15px;
+    }
+    .del-small { background: #ffebee; color: var(--red); padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h2>🇬🇧 Запоминатель слов 🇷🇺</h2>
+
+  <div class="box">
+    <div class="row">
+      <input type="text" id="enInput" placeholder="Английское слово или фраза..." autocomplete="off" autocorrect="off" autocapitalize="none">
+      <button class="btn-green" id="addBtn" onclick="addWord()">+ Добавить</button>
+    </div>
+    <div class="status" id="statusText">Загрузка словаря...</div>
+  </div>
+
+  <div class="box">
+    <div class="row">
+      <select id="timeSelect" onchange="updateRecordDisplay()" style="max-width: 110px;">
+        <option value="1">1 мин</option>
+        <option value="2">2 мин</option>
+        <option value="3">3 мин</option>
+        <option value="4">4 мин</option>
+        <option value="5">5 мин</option>
+        <option value="6">6 мин</option>
+        <option value="7">7 мин</option>
+        <option value="8">8 мин</option>
+        <option value="9">9 мин</option>
+        <option value="10">10 мин</option>
+      </select>
+      <button class="btn-blue" id="startBtn" onclick="startGame()">▶ Старт</button>
+      <button class="btn-gray" onclick="openDict()">📖 Словарь</button>
+    </div>
+    <div class="record-badge" id="recordText">Рекорд (1 мин): 0</div>
+  </div>
+
+  <div class="box stats-bar">
+    <span id="timerText">Время: 00:00</span>
+    <span id="scoreText" style="color: var(--green);">Совпадений: 0</span>
+  </div>
+
+  <div class="board">
+    <div class="col" id="leftCol">
+      <div class="col-title">Русский перевод</div>
+    </div>
+    <div class="col" id="rightCol">
+      <div class="col-title">English</div>
+    </div>
+  </div>
+
+  <div class="modal" id="dictModal">
+    <div class="modal-content">
+      <div class="row" style="justify-content: space-between;">
+        <strong style="font-size: 17px;">Словарь (<span id="dictCount">0</span>)</strong>
+        <button class="btn-gray" onclick="closeDict()">Закрыть</button>
+      </div>
+      <div class="row" style="margin-top: 10px;">
+        <input type="text" id="searchInput" placeholder="Поиск слова..." oninput="renderDict()">
+      </div>
+      <div class="dict-list" id="dictList"></div>
+      <div class="row" style="justify-content: space-between;">
+        <button class="btn-gray" style="font-size: 13px;" onclick="exportJSON()">⬇ Экспорт JSON</button>
+        <label class="btn-blue" style="font-size: 13px; text-align: center; padding: 10px;">
+          ⬆ Импорт JSON
+          <input type="file" accept=".json" style="display:none;" onchange="importJSON(event)">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    const STORAGE_KEY = "vocab_trainer_data_v1";
+    const DEFAULT_DATA = {
+      words: [
+        { en: "apple", ru: "яблоко" },
+        { en: "to achieve", ru: "достигать" },
+        { en: "environment", ru: "окружающая среда" },
+        { en: "reliable", ru: "надежный" },
+        { en: "to improve", ru: "улучшать" },
+        { en: "opportunity", ru: "возможность" },
+        { en: "solution", ru: "решение" }
+      ],
+      records: {}
+    };
+
+    let appData = loadData();
+    let isPlaying = false;
+    let timeLeft = 0;
+    let selectedMins = 1;
+    let score = 0;
+    let timerInterval = null;
+
+    let activePairs = [];
+    let leftMapping = [];
+    let rightMapping = [];
+    let leftBtns = [];
+    let rightBtns = [];
+    let selLeft = null;
+    let selRight = null;
+    let wordPool = [];
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      updateStatus();
+    }
+
+    function updateStatus(extra = "") {
+      const el = document.getElementById("statusText");
+      el.textContent = extra ? `В базе: ${appData.words.length} (${extra})` : `В базе слов: ${appData.words.length}`;
+      el.style.color = extra ? "#4CAF50" : "#666";
+    }
+
+    function updateRecordDisplay() {
+      const mins = document.getElementById("timeSelect").value;
+      const rec = appData.records[mins] || 0;
+      document.getElementById("recordText").textContent = `Рекорд (${mins} мин): ${rec}`;
+    }
+
+    function initBoard() {
+      const leftCol = document.getElementById("leftCol");
+      const rightCol = document.getElementById("rightCol");
+      for (let i = 0; i < 5; i++) {
+        const bl = document.createElement("button");
+        bl.className = "word-btn";
+        bl.textContent = "---";
+        bl.disabled = true;
+        bl.onclick = () => onLeftClick(i);
+        leftCol.appendChild(bl);
+        leftBtns.push(bl);
+
+        const br = document.createElement("button");
+        br.className = "word-btn";
+        br.textContent = "---";
+        br.disabled = true;
+        br.onclick = () => onRightClick(i);
+        rightCol.appendChild(br);
+        rightBtns.push(br);
+      }
+      updateStatus();
+      updateRecordDisplay();
+    }
+
+    document.getElementById("enInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") addWord();
+    });
+
+    async function addWord() {
+      const input = document.getElementById("enInput");
+      const btn = document.getElementById("addBtn");
+      const enText = input.value.trim();
+      if (!enText) return;
+
+      if (appData.words.some(w => w.en.toLowerCase() === enText.toLowerCase())) {
+        alert(`Слово "${enText}" уже есть в словаре!`);
+        input.value = "";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "...";
+
+      try {
+        const url = `https://translated.net{encodeURIComponent(enText)}&langpair=en|ru`;
+        const resp = await fetch(url);
+        const json = await resp.json();
+        const ruText = json?.responseData?.translatedText?.trim().toLowerCase();
+
+        if (!ruText) throw new Error("Пустой ответ");
+
+        appData.words.push({ en: enText, ru: ruText });
+        saveData();
+        input.value = "";
+        updateStatus(`+ ${enText} — ${ruText}`);
+      } catch (err) {
+        alert("Не удалось перевести слово. Проверьте интернет.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "+ Добавить";
+      }
+    }
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function refillPool() {
+      wordPool = shuffle([...appData.words]);
+    }
+
+    function getNextWord(exclude = []) {
+      for (let i = 0; i < wordPool.length + 5; i++) {
+        if (wordPool.length === 0) refillPool();
+        const cand = wordPool.pop();
+        if (appData.words.length <= 5 || !exclude.includes(cand)) return cand;
+      }
+      if (wordPool.length === 0) refillPool();
+      return wordPool.pop();
+    }
+
+    function startGame() {
+      if (appData.words.length < 5) {
+        alert("Добавьте минимум 5 слов для начала тренировки!");
+        return;
+      }
+      if (timerInterval) clearInterval(timerInterval);
+
+      selectedMins = parseInt(document.getElementById("timeSelect").value, 10);
+      timeLeft = selectedMins * 60;
+      score = 0;
+      isPlaying = true;
+      selLeft = null;
+      selRight = null;
+
+      document.getElementById("scoreText").textContent = "Совпадений: 0";
+      document.getElementById("startBtn").textContent = "🔄 Заново";
+      updateRecordDisplay();
+
+      refillPool();
+      activePairs = [];
+      for (let i = 0; i < 5; i++) activePairs.push(getNextWord(activePairs));
+
+      const lIdx = shuffle([0, 1, 2, 3, 4]);
+      const rIdx = shuffle([0, 1, 2, 3, 4]);
+      leftMapping = lIdx.map(i => activePairs[i]);
+      rightMapping = rIdx.map(i => activePairs[i]);
+
+      renderBoard();
+      updateTimerText();
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        updateTimerText();
+        if (timeLeft <= 0) endGame();
+      }, 1000);
+    }
+
+    function updateTimerText() {
+      const m = String(Math.floor(timeLeft / 60)).padStart(2, "0");
+      const s = String(timeLeft % 60).padStart(2, "0");
+      document.getElementById("timerText").textContent = `Время: ${m}:${s}`;
+    }
+
+    function renderBoard() {
+      for (let i = 0; i < 5; i++) {
+        leftBtns[i].disabled = false;
+        leftBtns[i].textContent = leftMapping[i].ru;
+        leftBtns[i].className = "word-btn" + (selLeft === i ? " selected" : "");
+
+        rightBtns[i].disabled = false;
+        rightBtns[i].textContent = rightMapping[i].en;
+        rightBtns[i].className = "word-btn" + (selRight === i ? " selected" : "");
+      }
+    }
+
+    function onLeftClick(idx) {
+      if (!isPlaying) return;
+      selLeft = idx;
+      renderBoard();
+      checkMatch();
+    }
+
+    function onRightClick(idx) {
+      if (!isPlaying) return;
+      selRight = idx;
+      renderBoard();
+      checkMatch();
+    }
+
+    function checkMatch() {
+      if (selLeft === null || selRight === null) return;
+      const l = selLeft, r = selRight;
+      const pairL = leftMapping[l], pairR = rightMapping[r];
+      selLeft = null;
+      selRight = null;
+
+      if (pairL === pairR) {
+        score++;
+        document.getElementById("scoreText").textContent = `Совпадений: ${score}`;
+        leftBtns[l].className = "word-btn correct";
+        rightBtns[r].className = "word-btn correct";
+
+        setTimeout(() => {
+          if (!isPlaying) return;
+          activePairs = activePairs.filter(p => p !== pairL);
+          const next = getNextWord(activePairs);
+          activePairs.push(next);
+          leftMapping[l] = next;
+          rightMapping[r] = next;
+          renderBoard();
+        }, 180);
+      } else {
+        leftBtns[l].className = "word-btn wrong";
+        rightBtns[r].className = "word-btn wrong";
+        setTimeout(() => { if (isPlaying) renderBoard(); }, 250);
+      }
+    }
+
+    function endGame() {
+      isPlaying = false;
+      clearInterval(timerInterval);
+      for (let i = 0; i < 5; i++) {
+        leftBtns[i].disabled = true;
+        leftBtns[i].className = "word-btn";
+        rightBtns[i].disabled = true;
+        rightBtns[i].className = "word-btn";
+      }
+
+      const key = String(selectedMins);
+      const oldRec = appData.records[key] || 0;
+      let msg = `Время вышло!\nВаш результат: ${score} совпадений.`;
+      if (score > oldRec) {
+        appData.records[key] = score;
+        saveData();
+        updateRecordDisplay();
+        msg += `\n\n🏆 НОВЫЙ РЕКОРД (${key} мин)! Предыдущий: ${oldRec}`;
+      } else {
+        msg += `\nРекорд (${key} мин): ${oldRec}`;
+      }
+      alert(msg);
+    }
+
+    function openDict() {
+      if (isPlaying) {
+        isPlaying = false;
+        clearInterval(timerInterval);
+        for (let i = 0; i < 5; i++) {
+          leftBtns[i].disabled = true;
+          leftBtns[i].textContent = "---";
+          rightBtns[i].disabled = true;
+          rightBtns[i].textContent = "---";
+        }
+        document.getElementById("timerText").textContent = "Время: 00:00";
+        document.getElementById("startBtn").textContent = "▶ Старт";
+      }
+      document.getElementById("searchInput").value = "";
+      renderDict();
+      document.getElementById("dictModal").style.display = "block";
+    }
+
+    function closeDict() {
+      document.getElementById("dictModal").style.display = "none";
+    }
+
+    function renderDict() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const list = document.getElementById("dictList");
+      document.getElementById("dictCount").textContent = appData.words.length;
+      list.innerHTML = "";
+
+      appData.words.forEach((item, idx) => {
+        if (q && !item.en.toLowerCase().includes(q) && !item.ru.toLowerCase().includes(q)) return;
+        const row = document.createElement("div");
+        row.className = "dict-item";
+        row.innerHTML = `<span><b>${item.en}</b> — ${item.ru}</span>`;
+        const del = document.createElement("button");
+        del.className = "del-small";
+        del.textContent = "Удалить";
+        del.onclick = () => {
+          appData.words.splice(idx, 1);
+          saveData();
+          renderDict();
+        };
+        row.appendChild(del);
+        list.appendChild(row);
+      });
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "vocab_data.json";
+      a.click();
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed.words)) {
+            appData = { words: parsed.words, records: parsed.records || {} };
+            saveData();
+            updateRecordDisplay();
+            renderDict();
+            alert(`Загружено слов: ${appData.words.length}`);
+          }
+        } catch (err) {
+          alert("Ошибка чтения файла JSON.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    initBoard();
+  </script>
+</body>
+</html>
