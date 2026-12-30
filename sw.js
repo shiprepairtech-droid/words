@@ -1,21 +1,45 @@
-const CACHE_NAME = "word-trainer-v7";
+const CACHE_NAME = "word-trainer-network-first-v1";
 const ASSETS = ["./", "./index.html", "./manifest.json"];
 
-self.addEventListener("install", (e) => {
+self.addEventListener("install", function(e) {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
-});
-
-self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.open(CACHE_NAME).then(function(cache) {
+      return cache.addAll(ASSETS);
+    })
   );
 });
 
-self.addEventListener("fetch", (e) => {
+self.addEventListener("activate", function(e) {
+  e.waitUntil(
+    caches.keys().then(function(keys) {
+      return Promise.all(
+        keys.filter(function(k) {
+          return k !== CACHE_NAME;
+        }).map(function(k) {
+          return caches.delete(k);
+        })
+      );
+    }).then(function() {
+      return self.clients.claim();
+    })
+  );
+});
+
+self.addEventListener("fetch", function(e) {
   e.respondWith(
-    caches.match(e.request).then((res) => res || fetch(e.request))
+    fetch(e.request)
+      .then(function(networkResponse) {
+        if (networkResponse && networkResponse.status === 200 && e.request.method === "GET") {
+          const responseClone = networkResponse.clone();
+          caches.open(CACHE_NAME).then(function(cache) {
+            cache.put(e.request, responseClone);
+          });
+        }
+        return networkResponse;
+      })
+      .catch(function() {
+        return caches.match(e.request);
+      })
   );
 });
