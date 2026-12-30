@@ -47,7 +47,7 @@
     button {
       border: none;
       border-radius: 10px;
-      padding: 10px 14px;
+      padding: 10px 12px;
       font-size: 15px;
       font-weight: 600;
       cursor: pointer;
@@ -145,7 +145,7 @@
 
   <div class="box">
     <div class="row">
-      <select id="timeSelect" onchange="updateRecordDisplay()" style="max-width: 110px;">
+      <select id="timeSelect" onchange="updateRecordDisplay()" style="max-width: 96px;">
         <option value="1">1 мин</option>
         <option value="2">2 мин</option>
         <option value="3">3 мин</option>
@@ -159,6 +159,7 @@
       </select>
       <button class="btn-blue" id="startBtn" onclick="startGame()">▶ Старт</button>
       <button class="btn-gray" onclick="openDict()">📖 Словарь</button>
+      <button class="btn-gray" id="soundBtn" onclick="toggleSound()" title="Звук">🔊</button>
     </div>
     <div class="record-badge" id="recordText">Рекорд (1 мин): 0</div>
   </div>
@@ -200,6 +201,86 @@
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+
+      if (type === "tap") {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(280, now + 0.045);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      } else if (type === "match") {
+        [523.25, 659.25].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          const start = now + idx * 0.07;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.14, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.17);
+        });
+      } else if (type === "swap") {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(620, now + 0.08);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      } else if (type === "wrong") {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.linearRampToValueAtTime(150, now + 0.14);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById("soundBtn").textContent = soundEnabled ? "🔊" : "🔇";
+      if (soundEnabled) playSound("tap");
     }
 
     const STORAGE_KEY = "vocab_trainer_data_v1";
@@ -285,7 +366,7 @@
       if (e.key === "Enter") addWord();
     });
 
-        async function addWord() {
+    async function addWord() {
       const input = document.getElementById("enInput");
       const btn = document.getElementById("addBtn");
       const enText = input.value.trim();
@@ -302,19 +383,19 @@
 
       const providers = [
         async (text) => {
-          const r = await fetch(`https://googleapis.com{encodeURIComponent(text)}`);
+          const r = await fetch("https://googleapis.com" + encodeURIComponent(text));
           const d = await r.json();
-          return d?.[0]?.map(item => item[0]).join("");
+          return d && d[0] ? d[0].map(item => item[0]).join("") : "";
         },
         async (text) => {
-          const r = await fetch(`https://lingva.ml{encodeURIComponent(text)}`);
+          const r = await fetch("https://lingva.ml" + encodeURIComponent(text));
           const d = await r.json();
-          return d?.translation;
+          return d ? d.translation : "";
         },
         async (text) => {
-          const r = await fetch(`https://translated.net{encodeURIComponent(text)}&langpair=en|ru`);
+          const r = await fetch("https://translated.net" + encodeURIComponent(text) + "&langpair=en|ru");
           const d = await r.json();
-          return d?.responseData?.translatedText;
+          return d && d.responseData ? d.responseData.translatedText : "";
         }
       ];
 
@@ -337,17 +418,7 @@
       }
 
       if (ruText) {
-        appData.words.push({ en: enText, ru: ruText });
-        saveData();
-        input.value = "";
-        updateStatus(`+ ${enText} — ${ruText}`);
-      }
-
-      btn.disabled = false;
-      btn.textContent = "+ Добавить";
-    }
-
-    }
+```html
     function shuffle(arr) {
       for (let i = arr.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -375,6 +446,8 @@
         alert("Добавьте минимум 5 слов для начала тренировки!");
         return;
       }
+      getAudioCtx();
+      playSound("swap");
       if (timerInterval) clearInterval(timerInterval);
 
       selectedMins = parseInt(document.getElementById("timeSelect").value, 10);
@@ -426,6 +499,7 @@
 
     function onLeftClick(idx) {
       if (!isPlaying) return;
+      playSound("tap");
       selLeft = idx;
       renderBoard();
       checkMatch();
@@ -433,6 +507,7 @@
 
     function onRightClick(idx) {
       if (!isPlaying) return;
+      playSound("tap");
       selRight = idx;
       renderBoard();
       checkMatch();
@@ -450,6 +525,7 @@
         document.getElementById("scoreText").textContent = `Совпадений: ${score}`;
         leftBtns[l].className = "word-btn correct";
         rightBtns[r].className = "word-btn correct";
+        playSound("match");
 
         setTimeout(() => {
           if (!isPlaying) return;
@@ -459,10 +535,12 @@
           leftMapping[l] = next;
           rightMapping[r] = next;
           renderBoard();
+          playSound("swap");
         }, 180);
       } else {
         leftBtns[l].className = "word-btn wrong";
         rightBtns[r].className = "word-btn wrong";
+        playSound("wrong");
         setTimeout(() => { if (isPlaying) renderBoard(); }, 250);
       }
     }
