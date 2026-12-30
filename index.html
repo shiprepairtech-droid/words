@@ -285,7 +285,7 @@
       if (e.key === "Enter") addWord();
     });
 
-    async function addWord() {
+        async function addWord() {
       const input = document.getElementById("enInput");
       const btn = document.getElementById("addBtn");
       const enText = input.value.trim();
@@ -300,24 +300,53 @@
       btn.disabled = true;
       btn.textContent = "...";
 
-      try {
-        const url = `https://translated.net{encodeURIComponent(enText)}&langpair=en|ru`;
-        const resp = await fetch(url);
-        const json = await resp.json();
-        const ruText = json?.responseData?.translatedText?.trim().toLowerCase();
+      const providers = [
+        async (text) => {
+          const r = await fetch(`https://googleapis.com{encodeURIComponent(text)}`);
+          const d = await r.json();
+          return d?.[0]?.map(item => item[0]).join("");
+        },
+        async (text) => {
+          const r = await fetch(`https://lingva.ml{encodeURIComponent(text)}`);
+          const d = await r.json();
+          return d?.translation;
+        },
+        async (text) => {
+          const r = await fetch(`https://translated.net{encodeURIComponent(text)}&langpair=en|ru`);
+          const d = await r.json();
+          return d?.responseData?.translatedText;
+        }
+      ];
 
-        if (!ruText) throw new Error("Пустой ответ");
+      let ruText = "";
+      for (const translate of providers) {
+        try {
+          const res = await translate(enText);
+          if (res && res.trim() && res.trim().toLowerCase() !== enText.toLowerCase()) {
+            ruText = res.trim().toLowerCase();
+            break;
+          }
+        } catch (e) {}
+      }
 
+      if (!ruText) {
+        const manual = prompt(`Автоперевод недоступен. Введите перевод для "${enText}" вручную:`);
+        if (manual && manual.trim()) {
+          ruText = manual.trim().toLowerCase();
+        }
+      }
+
+      if (ruText) {
         appData.words.push({ en: enText, ru: ruText });
         saveData();
         input.value = "";
         updateStatus(`+ ${enText} — ${ruText}`);
-      } catch (err) {
-        alert("Не удалось перевести слово. Проверьте интернет.");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "+ Добавить";
       }
+
+      btn.disabled = false;
+      btn.textContent = "+ Добавить";
+    }
+
     }
     function shuffle(arr) {
       for (let i = arr.length - 1; i > 0; i--) {
