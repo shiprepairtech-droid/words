@@ -1,4 +1,4 @@
-const CACHE_NAME = "word-trainer-v2";
+const CACHE_NAME = "word-trainer-v5";
 const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (e) => {
@@ -19,4 +19,3 @@ self.addEventListener("fetch", (e) => {
     caches.match(e.request).then((res) => res || fetch(e.request))
   );
 });
-
